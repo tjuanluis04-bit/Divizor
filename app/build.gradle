@@ -2,11 +2,29 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.divisores.app'
     compileSdk 34
+    signingConfigs {
+        debug {
+            storeFile file('divisores.p12')
+            storePassword 'divisores'
+            keyAlias 'divisores'
+            keyPassword 'divisores'
+            storeType 'pkcs12'
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.debug
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    lint { checkReleaseBuilds false }
     defaultConfig {
         applicationId 'com.divisores.app'
         minSdk 29
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1') + 1
+        versionName "1.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
     }
 }

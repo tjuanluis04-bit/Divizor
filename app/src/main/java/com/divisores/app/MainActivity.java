@@ -8,6 +8,8 @@ import android.os.Bundle;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.widget.Toast;
 import java.io.OutputStream;
@@ -20,8 +22,40 @@ public class MainActivity extends Activity {
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.addJavascriptInterface(this, "Android");
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (archivo != null) archivo.onReceiveValue(null);
+                archivo = cb;
+                startActivityForResult(p.createIntent(), 1);
+                return true;
+            }
+        });
         web.loadUrl("file:///android_asset/index.html");
         setContentView(web);
+    }
+
+    private ValueCallback<Uri[]> archivo;
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        if (archivo == null) return;
+        archivo.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
+        archivo = null;
+    }
+
+    @JavascriptInterface
+    public void respaldo(String json) {
+        try {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Downloads.DISPLAY_NAME, "divisores_respaldo_" + System.currentTimeMillis() + ".json");
+            v.put(MediaStore.Downloads.MIME_TYPE, "application/json");
+            Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            try (OutputStream out = getContentResolver().openOutputStream(uri)) { out.write(json.getBytes("UTF-8")); }
+            runOnUiThread(() -> aviso("Respaldo guardado en Descargas"));
+        } catch (Exception e) {
+            runOnUiThread(() -> aviso("No se pudo guardar el respaldo."));
+        }
     }
 
     @JavascriptInterface
